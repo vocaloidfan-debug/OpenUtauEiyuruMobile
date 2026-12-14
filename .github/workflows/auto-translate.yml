@@ -13,17 +13,54 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Translate Strings.resx to World Languages
-        uses: Aelix-Dev/resx-translator-action@v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          source-file: 'OpenUtauMobile/Strings/Strings.resx'
-          target-languages: 'tr,ar,es,fr,de,ru,pt,it,ko,ja,zh-Hans,zh-Hant,hi,id,vi,th,pl,uk,nl,sv,fa,ur,bn,ms,tl,el,he,cs,ro,hu'
+          python-version: '3.11'
 
-      - name: Commit and Push Translated Files
+      - name: Install translation library
+        run: pip install deep-translator
+
+      - name: Translate Strings.resx
+        run: |
+          python -c "
+          import os, glob, xml.etree.ElementTree as ET
+          from deep_translator import GoogleTranslator
+
+          files = glob.glob('**/Strings.resx', recursive=True)
+          if not files:
+              raise FileNotFoundError('Strings.resx bulunamadi!')
+          
+          src_file = files[0]
+          base_dir = os.path.dirname(src_file)
+          print('Bulunan dosya:', src_file)
+
+          langs = ['tr', 'ar', 'es', 'fr', 'de', 'ru', 'pt', 'it', 'ko', 'ja', 'zh-CN', 'zh-TW', 'hi', 'id', 'vi', 'th', 'pl', 'uk', 'nl', 'sv', 'fa', 'ur', 'bn', 'ms', 'tl', 'el', 'iw', 'cs', 'ro', 'hu']
+
+          for lang in langs:
+              out_lang = 'zh-Hans' if lang == 'zh-CN' else ('zh-Hant' if lang == 'zh-TW' else ('he' if lang == 'iw' else lang))
+              out_path = os.path.join(base_dir, f'Strings.{out_lang}.resx')
+              if os.path.exists(out_path):
+                  continue
+              print(f'Cevriliyor: {out_lang}...')
+              tree = ET.parse(src_file)
+              root = tree.getroot()
+              translator = GoogleTranslator(source='auto', target=lang)
+              for data in root.findall('data'):
+                  val = data.find('value')
+                  if val is not None and val.text and val.text.strip():
+                      try:
+                          val.text = translator.translate(val.text)
+                      except Exception as e:
+                          pass
+              tree.write(out_path, encoding='utf-8', xml_declaration=True)
+          "
+
+      - name: Commit and Push
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add .
-          git commit -m "feat: add world language translations" || echo "No changes to commit"
+          git commit -m "feat: add world language translations" || echo "No changes"
           git push
           
