@@ -1,0 +1,29 @@
+name: Auto Translate ResX
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Translate Strings.resx to World Languages
+        uses: Aelix-Dev/resx-translator-action@v1
+        with:
+          source-file: 'OpenUtauMobile/Strings/Strings.resx'
+          target-languages: 'tr,ar,es,fr,de,ru,pt,it,ko,ja,zh-Hans,zh-Hant,hi,id,vi,th,pl,uk,nl,sv,fa,ur,bn,ms,tl,el,he,cs,ro,hu'
+
+      - name: Commit and Push Translated Files
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add .
+          git commit -m "feat: add world language translations" || echo "No changes to commit"
+          git push
+          
